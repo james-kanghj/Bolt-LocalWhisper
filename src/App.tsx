@@ -1,3 +1,5 @@
+// src/App.tsx
+
 import { useState, useEffect } from 'react'
 import { Landmark, ViewMode } from './types'
 import { SEOUL_LANDMARKS } from './data/landmarks'
@@ -28,7 +30,6 @@ function App() {
         <CustomMap
           landmarks={SEOUL_LANDMARKS}
           userLocation={userLocation}
-          distances={distances}
           selectedLandmark={selectedLandmark}
           onLandmarkSelect={setSelectedLandmark}
           onClose={() => setSelectedLandmark(null)}

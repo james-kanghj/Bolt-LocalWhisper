@@ -1,161 +1,136 @@
-import React, { useState } from 'react';
-import { X, Volume2, VolumeX, ChevronDown, ChevronUp, Navigation } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useAppContext } from '../../context/AppContext';
-import { useSpeech } from '../../hooks/useSpeech';
-import { calculateDistance } from '../../utils/geolocation';
+// src/components/Landmark/LandmarkCard.tsx
 
-const LandmarkCard: React.FC = () => {
-  const { state, selectLandmark } = useAppContext();
-  const { selectedLandmark, currentLocation, userSettings } = state;
-  const [expanded, setExpanded] = useState(false);
-  const { speak, stop, isPlaying, isPaused, pause, resume } = useSpeech();
-  
-  // Calculate distance to landmark if both locations are available
-  const distance = selectedLandmark && currentLocation
-    ? calculateDistance(
-        currentLocation.lat,
-        currentLocation.lng,
-        selectedLandmark.coordinates.lat,
-        selectedLandmark.coordinates.lng
-      )
-    : null;
-  
-  const handleClose = () => {
-    // Stop audio if playing
-    if (isPlaying) {
-      stop();
-    }
-    selectLandmark(null);
-  };
-  
-  const toggleExpanded = () => {
-    setExpanded(!expanded);
-  };
-  
-  const handleAudioToggle = () => {
-    if (!selectedLandmark || !userSettings.audioEnabled) return;
-    
-    if (isPlaying) {
-      if (isPaused) {
-        resume();
-      } else {
-        pause();
-      }
-    } else {
-      speak(selectedLandmark.audioGuide);
-    }
-  };
-  
-  if (!selectedLandmark) return null;
-  
+import { X, Volume2, ChevronDown, ChevronUp, Navigation } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useState } from 'react';
+import { Landmark } from '../../types';
+
+interface LandmarkCardProps {
+  landmark: Landmark;
+  distance?: number;
+  onClose: () => void;
+  onStartGuide: () => void;
+}
+
+export default function LandmarkCard({ landmark, distance, onClose, onStartGuide }: LandmarkCardProps) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
   return (
-    <AnimatePresence>
-      <motion.div
-        className={`fixed bottom-0 left-0 right-0 z-10 shadow-lg rounded-t-xl overflow-hidden ${
-          userSettings.darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-800'
-        }`}
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={{ type: 'spring', damping: 25 }}
-      >
-        <div className="flex justify-center p-2">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
-        </div>
-        
-        <div className="relative">
-          {/* Header with image */}
-          <div 
-            className="relative h-40 bg-cover bg-center"
-            style={{ backgroundImage: `url(${selectedLandmark.imageUrl})` }}
-          >
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent flex flex-col justify-end p-4">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h2 className="text-2xl font-bold text-white">{selectedLandmark.name}</h2>
-                  {distance && (
-                    <div className="flex items-center text-white/80 text-sm mt-1">
-                      <Navigation size={14} className="mr-1" />
-                      {distance < 1000 
-                        ? `${Math.round(distance)} m away` 
-                        : `${(distance / 1000).toFixed(1)} km away`
-                      }
-                    </div>
-                  )}
-                </div>
-                
-                <button
-                  onClick={handleClose}
-                  className="p-2 rounded-full bg-black/30 hover:bg-black/50 text-white transition-colors"
-                  aria-label="Close landmark details"
-                >
-                  <X size={20} />
-                </button>
+    <motion.div
+      initial={{ y: '100%' }}
+      animate={{ y: 0 }}
+      exit={{ y: '100%' }}
+      transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+      className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 rounded-t-3xl shadow-2xl z-30 max-h-[80vh]"
+    >
+      {/* Handle Bar */}
+      <div className="flex justify-center pt-3 pb-2">
+        <div className="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full" />
+      </div>
+
+      {/* Header */}
+      <div className="px-6 pb-4">
+        <div className="flex items-start justify-between">
+          <div className="flex-1">
+            <div className="flex items-center gap-3">
+              <span className="text-3xl">{landmark.emoji}</span>
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+                  {landmark.name}
+                </h2>
+                {landmark.nameEn && (
+                  <p className="text-gray-600 dark:text-gray-400">{landmark.nameEn}</p>
+                )}
               </div>
             </div>
           </div>
-          
-          {/* Content */}
-          <div className="p-4">
-            <div className="flex items-center justify-between mb-3">
-              <span className={`px-3 py-1 text-xs rounded-full ${
-                selectedLandmark.category === 'historical' ? 'bg-amber-100 text-amber-800' :
-                selectedLandmark.category === 'natural' ? 'bg-emerald-100 text-emerald-800' :
-                selectedLandmark.category === 'cultural' ? 'bg-violet-100 text-violet-800' :
-                'bg-blue-100 text-blue-800'
-              }`}>
-                {selectedLandmark.category.charAt(0).toUpperCase() + selectedLandmark.category.slice(1)}
-              </span>
-              
-              {userSettings.audioEnabled && (
-                <button
-                  onClick={handleAudioToggle}
-                  className={`p-2 rounded-full ${
-                    isPlaying
-                      ? 'bg-teal-100 text-teal-600 dark:bg-teal-800 dark:text-teal-200'
-                      : userSettings.darkMode
-                        ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  } transition-colors`}
-                  aria-label={isPlaying ? (isPaused ? "Resume audio" : "Pause audio") : "Play audio guide"}
-                >
-                  {isPlaying ? (isPaused ? <Volume2 size={20} /> : <VolumeX size={20} />) : <Volume2 size={20} />}
-                </button>
-              )}
-            </div>
-            
-            <p className={`${
-              userSettings.darkMode ? 'text-gray-300' : 'text-gray-700'
-            } ${expanded ? '' : 'line-clamp-3'}`}>
-              {selectedLandmark.description}
-            </p>
-            
-            <button
-              onClick={toggleExpanded}
-              className={`flex items-center justify-center w-full mt-2 py-2 ${
-                userSettings.darkMode
-                  ? 'text-gray-400 hover:text-gray-300'
-                  : 'text-gray-500 hover:text-gray-700'
-              } transition-colors`}
-            >
-              {expanded ? (
-                <>
-                  <span className="mr-1">Show less</span>
-                  <ChevronUp size={16} />
-                </>
-              ) : (
-                <>
-                  <span className="mr-1">Show more</span>
-                  <ChevronDown size={16} />
-                </>
-              )}
-            </button>
-          </div>
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+          >
+            <X className="w-5 h-5 text-gray-700 dark:text-gray-300" />
+          </button>
         </div>
-      </motion.div>
-    </AnimatePresence>
-  );
-};
 
-export default LandmarkCard;
+        {/* Quick Info */}
+        <div className="flex items-center gap-4 mt-4">
+          {landmark.category && (
+            <span className="px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 text-sm rounded-full">
+              {landmark.category}
+            </span>
+          )}
+          {distance !== undefined && (
+            <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+              <Navigation className="w-4 h-4" />
+              <span>{Math.round(distance)}m</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="px-6">
+        <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+          {landmark.description}
+        </p>
+
+        {/* Expandable Details */}
+        <button
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="flex items-center gap-2 mt-4 text-blue-600 dark:text-blue-400 text-sm font-medium"
+        >
+          {isExpanded ? '간단히 보기' : '자세히 보기'}
+          {isExpanded ? (
+            <ChevronUp className="w-4 h-4" />
+          ) : (
+            <ChevronDown className="w-4 h-4" />
+          )}
+        </button>
+
+        <AnimatePresence>
+          {isExpanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="overflow-hidden"
+            >
+              <div className="mt-4 space-y-4">
+                {landmark.address && (
+                  <div>
+                    <h4 className="font-medium text-gray-900 dark:text-white mb-1">
+                      주소
+                    </h4>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      {landmark.address}
+                    </p>
+                  </div>
+                )}
+                <div>
+                  <h4 className="font-medium text-gray-900 dark:text-white mb-1">
+                    GPS 좌표
+                  </h4>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    {landmark.lat.toFixed(6)}, {landmark.lng.toFixed(6)}
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Actions */}
+      <div className="px-6 py-4 mt-4 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
+        <button
+          onClick={onStartGuide}
+          className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium transition-colors flex items-center justify-center gap-2"
+        >
+          <Volume2 className="w-5 h-5" />
+          오디오 가이드 시작
+        </button>
+      </div>
+    </motion.div>
+  );
+}

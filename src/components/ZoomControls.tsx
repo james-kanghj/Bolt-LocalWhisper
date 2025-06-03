@@ -1,3 +1,5 @@
+// src/components/ZoomControls.tsx
+
 import React from 'react'
 
 interface ZoomControlsProps {

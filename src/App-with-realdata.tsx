@@ -1,3 +1,5 @@
+// src/App-with-realdata.tsx
+
 import { useState, useEffect } from 'react'
 import { Landmark, ViewMode } from './types'
 import { SEOUL_LANDMARKS } from './data/landmarks'
@@ -150,7 +152,6 @@ function App() {
           distances={distances}
           selectedLandmark={selectedLandmark}
           onLandmarkSelect={setSelectedLandmark}
-          onClose={() => setSelectedLandmark(null)}
         />
       ) : (
         <List

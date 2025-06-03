@@ -1,3 +1,5 @@
+// src/components/Map.tsx
+
 import React from 'react'
 import CustomMap from './CustomMap'
 import { Landmark, Location } from '../types'

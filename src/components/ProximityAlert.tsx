@@ -1,84 +1,35 @@
-import React from 'react'
-import { Landmark } from '../types'
+// src/components/ProximityAlert.tsx
+
+import { motion } from 'framer-motion';
+import { Landmark } from '../types';
+import { Bell } from 'lucide-react';
 
 interface ProximityAlertProps {
-  place: Landmark
+  place: Landmark;
 }
 
-const ProximityAlert: React.FC<ProximityAlertProps> = ({ place }) => {
+export default function ProximityAlert({ place }: ProximityAlertProps) {
   return (
-    <div style={{
-      position: 'fixed',
-      bottom: '2rem',
-      left: '1rem',
-      right: '1rem',
-      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-      borderRadius: '1rem',
-      padding: '1.5rem',
-      boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.3)',
-      animation: 'slideInUp 0.5s ease-out',
-      zIndex: 100
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
-        <div style={{ 
-          fontSize: '3rem',
-          filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.2))'
-        }}>
-          {place.emoji}
+    <motion.div
+      initial={{ y: -100, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      exit={{ y: -100, opacity: 0 }}
+      className="fixed top-4 left-4 right-4 bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 z-50"
+    >
+      <div className="flex items-start gap-3">
+        <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-lg">
+          <Bell className="w-5 h-5 text-blue-600 dark:text-blue-400" />
         </div>
-        <div>
-          <h3 style={{ 
-            fontSize: '1.25rem', 
-            fontWeight: '700', 
-            marginBottom: '0.25rem' 
-          }}>
-            {place.name}이 가까워요!
+        <div className="flex-1">
+          <h3 className="font-semibold text-gray-900 dark:text-white">
+            {place.name}이(가) 가까워요!
           </h3>
-          <p style={{ opacity: 0.9, fontSize: '0.875rem' }}>
-            100m 이내에 있습니다
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            {place.description}
           </p>
         </div>
+        <span className="text-2xl">{place.emoji}</span>
       </div>
-      <p style={{ marginBottom: '1rem', opacity: 0.95, lineHeight: 1.5 }}>
-        {place.description}
-      </p>
-      <button style={{
-        width: '100%',
-        backgroundColor: '#fff',
-        color: '#059669',
-        padding: '0.75rem 1.5rem',
-        borderRadius: '0.75rem',
-        border: 'none',
-        fontWeight: '600',
-        fontSize: '1rem',
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '0.5rem',
-        transition: 'transform 0.2s'
-      }}
-      onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.98)'}
-      onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
-      onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
-      >
-        <span>🎧</span> 오디오 가이드 시작
-      </button>
-
-      <style>{`
-        @keyframes slideInUp {
-          from { 
-            opacity: 0; 
-            transform: translateY(100%); 
-          }
-          to { 
-            opacity: 1; 
-            transform: translateY(0); 
-          }
-        }
-      `}</style>
-    </div>
-  )
+    </motion.div>
+  );
 }
-
-export default ProximityAlert

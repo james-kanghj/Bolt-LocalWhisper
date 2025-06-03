@@ -1,3 +1,5 @@
+// src/hooks/useLocation.ts
+
 import { useState, useEffect, useCallback } from 'react';
 import { watchPosition, clearWatch, calculateDistance } from '../utils/geolocation';
 import type { Landmark } from '../types';
@@ -60,8 +62,8 @@ export const useLocation = (): LocationHookResult => {
       const distance = calculateDistance(
         currentLocation.lat,
         currentLocation.lng,
-        landmark.coordinates.lat,
-        landmark.coordinates.lng
+        landmark.lat,
+        landmark.lng
       );
       
       return distance <= threshold;
@@ -75,8 +77,8 @@ export const useLocation = (): LocationHookResult => {
     return calculateDistance(
       currentLocation.lat,
       currentLocation.lng,
-      landmark.coordinates.lat,
-      landmark.coordinates.lng
+      landmark.lat,
+      landmark.lng
     );
   }, [currentLocation]);
   

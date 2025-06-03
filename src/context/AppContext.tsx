@@ -1,165 +1,133 @@
-import React, { createContext, useReducer, useContext, useEffect } from 'react';
+// src/context/AppContext.tsx
+
+import React, { createContext, useContext, useReducer, useEffect } from 'react';
 import { AppState, AppAction, Landmark, UserSettings } from '../types';
 import { landmarks } from '../data/landmarks';
-import { 
-  storeLandmarks, 
-  getLandmarks, 
-  getUserSettings, 
-  saveUserSettings, 
-  getDefaultSettings,
-  isOnline 
-} from '../utils/storage';
+import { storage } from '../utils/storage';
 
-// Initial state
-const initialState: AppState = {
-  landmarks: [],
-  currentLocation: null,
-  nearbyLandmarks: [],
-  selectedLandmark: null,
-  isAudioPlaying: false,
-  userSettings: getDefaultSettings(),
-  isOffline: !isOnline()
+const initialSettings: UserSettings = {
+  soundEnabled: true,
+  vibrationEnabled: true,
+  proximityDistance: 100,
+  language: 'ko',
+  darkMode: false,
+  offlineMode: false,
+  autoPlayAudio: true,
+  notifications: {
+    proximity: true,
+    audio: true
+  }
 };
 
-// Reducer function
-const appReducer = (state: AppState, action: AppAction): AppState => {
+const initialState: AppState = {
+  landmarks: landmarks,
+  selectedLandmark: null,
+  userLocation: null,
+  settings: storage.getSettings() || initialSettings,
+  isLoading: false,
+  error: null,
+  proximityStatuses: new Map(),
+  offlineData: {
+    landmarks: storage.getLandmarks(),
+    lastSync: storage.getLastSync()
+  }
+};
+
+function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case 'SET_LANDMARKS':
       return { ...state, landmarks: action.payload };
     
-    case 'SET_CURRENT_LOCATION':
-      return { ...state, currentLocation: action.payload };
-    
-    case 'SET_NEARBY_LANDMARKS':
-      return { ...state, nearbyLandmarks: action.payload };
-    
     case 'SET_SELECTED_LANDMARK':
       return { ...state, selectedLandmark: action.payload };
     
-    case 'SET_AUDIO_PLAYING':
-      return { ...state, isAudioPlaying: action.payload };
+    case 'SET_USER_LOCATION':
+      return { ...state, userLocation: action.payload };
     
-    case 'UPDATE_USER_SETTINGS':
-      return { 
-        ...state, 
-        userSettings: { ...state.userSettings, ...action.payload } 
+    case 'UPDATE_SETTINGS':
+      const newSettings = { ...state.settings, ...action.payload };
+      storage.saveSettings(newSettings);
+      return { ...state, settings: newSettings };
+    
+    case 'SET_LOADING':
+      return { ...state, isLoading: action.payload };
+    
+    case 'SET_ERROR':
+      return { ...state, error: action.payload };
+    
+    case 'UPDATE_PROXIMITY_STATUS':
+      const newStatuses = new Map(state.proximityStatuses);
+      newStatuses.set(action.payload.landmarkId, action.payload.status);
+      return { ...state, proximityStatuses: newStatuses };
+    
+    case 'SET_OFFLINE_DATA':
+      storage.saveLandmarks(action.payload.landmarks);
+      return {
+        ...state,
+        offlineData: action.payload
       };
     
-    case 'SET_OFFLINE_STATUS':
-      return { ...state, isOffline: action.payload };
+    case 'CLEAR_OFFLINE_DATA':
+      storage.clearAll();
+      return {
+        ...state,
+        offlineData: {
+          landmarks: [],
+          lastSync: null
+        }
+      };
     
     default:
       return state;
   }
-};
+}
 
-// Create context
 interface AppContextType {
   state: AppState;
   dispatch: React.Dispatch<AppAction>;
-  findNearbyLandmarks: (threshold: number) => void;
-  selectLandmark: (landmark: Landmark | null) => void;
-  updateSettings: (settings: Partial<UserSettings>) => void;
+  getNearbyLandmarks: (radius?: number) => Landmark[];
 }
 
-const AppContext = createContext<AppContextType | undefined>(undefined);
+const AppContext = createContext<AppContextType | null>(null);
 
-// Provider component
+export const useApp = () => {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within AppProvider');
+  }
+  return context;
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, dispatch] = useReducer(appReducer, initialState);
 
-  // Load initial data
-  useEffect(() => {
-    const initializeApp = async () => {
-      try {
-        // Store mock landmarks in IndexedDB (in a real app, this would come from an API)
-        await storeLandmarks(landmarks);
-        
-        // Load landmarks from IndexedDB
-        const storedLandmarks = await getLandmarks();
-        dispatch({ type: 'SET_LANDMARKS', payload: storedLandmarks });
-        
-        // Load user settings from IndexedDB
-        const settings = await getUserSettings();
-        dispatch({ type: 'UPDATE_USER_SETTINGS', payload: settings });
-      } catch (error) {
-        console.error('Error initializing app:', error);
-      }
-    };
+  // Get nearby landmarks based on user location
+  const getNearbyLandmarks = (radius?: number) => {
+    if (!state.userLocation) return [];
+    const maxDistance = radius || state.settings.proximityDistance;
     
-    initializeApp();
-    
-    // Set up online/offline listeners
-    const handleOnline = () => dispatch({ type: 'SET_OFFLINE_STATUS', payload: false });
-    const handleOffline = () => dispatch({ type: 'SET_OFFLINE_STATUS', payload: true });
-    
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-  
-  // Save settings when they change
-  useEffect(() => {
-    saveUserSettings(state.userSettings)
-      .catch(error => console.error('Error saving settings:', error));
-  }, [state.userSettings]);
-  
-  // Find nearby landmarks
-  const findNearbyLandmarks = (threshold: number) => {
-    if (!state.currentLocation) return;
-    
-    const nearby = state.landmarks.filter(landmark => {
-      // Simple distance calculation (for demonstration purposes)
-      const latDiff = state.currentLocation!.lat - landmark.coordinates.lat;
-      const lngDiff = state.currentLocation!.lng - landmark.coordinates.lng;
-      const distance = Math.sqrt(latDiff * latDiff + lngDiff * lngDiff);
+    return state.landmarks.filter(landmark => {
+      // Simple distance calculation (you might want to use a more accurate formula)
+      const latDiff = Math.abs(landmark.lat - state.userLocation!.lat);
+      const lngDiff = Math.abs(landmark.lng - state.userLocation!.lng);
+      const distance = Math.sqrt(latDiff * latDiff + lngDiff * lngDiff) * 111000; // Rough conversion to meters
       
-      // Convert to approximate meters (very rough approximation)
-      const distanceInMeters = distance * 111000;
-      
-      return distanceInMeters <= threshold;
+      return distance <= maxDistance;
     });
-    
-    dispatch({ type: 'SET_NEARBY_LANDMARKS', payload: nearby });
   };
-  
-  // Select a landmark
-  const selectLandmark = (landmark: Landmark | null) => {
-    dispatch({ type: 'SET_SELECTED_LANDMARK', payload: landmark });
-  };
-  
-  // Update settings
-  const updateSettings = (settings: Partial<UserSettings>) => {
-    dispatch({ type: 'UPDATE_USER_SETTINGS', payload: settings });
-  };
-  
-  // Create context value
-  const contextValue: AppContextType = {
-    state,
-    dispatch,
-    findNearbyLandmarks,
-    selectLandmark,
-    updateSettings
-  };
-  
+
+  // Apply dark mode
+  useEffect(() => {
+    if (state.settings.darkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [state.settings.darkMode]);
+
   return (
-    <AppContext.Provider value={contextValue}>
+    <AppContext.Provider value={{ state, dispatch, getNearbyLandmarks }}>
       {children}
     </AppContext.Provider>
   );
-};
-
-// Custom hook to use the app context
-export const useAppContext = (): AppContextType => {
-  const context = useContext(AppContext);
-  
-  if (!context) {
-    throw new Error('useAppContext must be used within an AppProvider');
-  }
-  
-  return context;
 };

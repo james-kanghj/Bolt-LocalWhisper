@@ -1,47 +1,28 @@
-import { Workbox } from 'workbox-window';
+// src/registerSW.ts
 
-// Check if we're in a supported environment for service workers
-const isServiceWorkerSupported = () => {
-  // Check if we're in StackBlitz
-  const isStackBlitz = window.location.hostname.includes('stackblitz');
-  return 'serviceWorker' in navigator && !isStackBlitz && !import.meta.env.VITE_APP_DISABLE_SW;
-};
+export const registerServiceWorker = async () => {
+  if ('serviceWorker' in navigator) {
+    try {
+      const registration = await navigator.serviceWorker.register('/sw.js', {
+        scope: '/',
+      });
 
-// Register service worker
-export const registerSW = () => {
-  if (!isServiceWorkerSupported()) {
-    console.log('Service Worker registration skipped - environment not supported');
-    return;
+      if (registration.installing) {
+        console.log('Service Worker installing');
+      } else if (registration.waiting) {
+        console.log('Service Worker installed');
+      } else if (registration.active) {
+        console.log('Service Worker active');
+      }
+
+      // registration이 undefined가 아닌 경우에만 scope 접근
+      if (registration) {
+        console.log('Service Worker registered with scope:', registration.scope);
+      }
+      
+      return registration;
+    } catch (error) {
+      console.error('Service Worker registration failed:', error);
+    }
   }
-
-  const wb = new Workbox('/sw.js');
-  
-  wb.addEventListener('installed', (event) => {
-    if (event.isUpdate) {
-      if (confirm('New content available. Reload to update?')) {
-        window.location.reload();
-      }
-    }
-  });
-  
-  wb.addEventListener('waiting', () => {
-    // A new service worker is waiting to activate
-    if (confirm('New content available. Reload to update?')) {
-      wb.messageSkipWaiting();
-      window.location.reload();
-    }
-  });
-  
-  wb.register()
-    .then((registration) => {
-      console.log('Service Worker registered with scope:', registration.scope);
-    })
-    .catch((error) => {
-      // Log a more specific message for StackBlitz environments
-      if (error.toString().includes('StackBlitz')) {
-        console.log('Service Worker registration skipped in StackBlitz environment');
-      } else {
-        console.error('Service Worker registration failed:', error);
-      }
-    });
 };

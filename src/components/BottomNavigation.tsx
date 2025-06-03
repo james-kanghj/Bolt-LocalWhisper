@@ -1,3 +1,5 @@
+// src/components/BottomNavigation.tsx
+
 import React from 'react'
 
 interface BottomNavigationProps {

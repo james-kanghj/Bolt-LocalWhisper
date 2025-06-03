@@ -1,3 +1,5 @@
+// src/context/AudioContext.tsx
+
 import React, { createContext, useContext, useState, useRef, useCallback } from 'react'
 import { AudioState } from '../types'
 
@@ -46,21 +48,21 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({ children }) => {
 
       // Set up event listeners
       audio.addEventListener('loadedmetadata', () => {
-        setAudioState(prev => ({
+        setAudioState((prev: AudioState) => ({
           ...prev,
           duration: audio.duration
         }))
       })
 
       audio.addEventListener('timeupdate', () => {
-        setAudioState(prev => ({
+        setAudioState((prev: AudioState) => ({
           ...prev,
           currentTime: audio.currentTime
         }))
       })
 
       audio.addEventListener('ended', () => {
-        setAudioState(prev => ({
+        setAudioState((prev: AudioState) => ({
           ...prev,
           isPlaying: false,
           currentTime: 0
@@ -68,14 +70,14 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({ children }) => {
       })
 
       audio.addEventListener('play', () => {
-        setAudioState(prev => ({
+        setAudioState((prev: AudioState) => ({
           ...prev,
           isPlaying: true
         }))
       })
 
       audio.addEventListener('pause', () => {
-        setAudioState(prev => ({
+        setAudioState((prev: AudioState) => ({
           ...prev,
           isPlaying: false
         }))
@@ -103,7 +105,7 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({ children }) => {
     if (audioRef.current) {
       audioRef.current.pause()
       audioRef.current.currentTime = 0
-      setAudioState(prev => ({
+      setAudioState((prev: AudioState) => ({
         ...prev,
         isPlaying: false,
         currentTime: 0
@@ -121,7 +123,7 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({ children }) => {
     if (audioRef.current) {
       audioRef.current.volume = volume
     }
-    setAudioState(prev => ({
+    setAudioState((prev: AudioState) => ({
       ...prev,
       volume
     }))

@@ -1,3 +1,5 @@
+// src/hooks/useSpeech.ts
+
 import { useState, useEffect, useCallback } from 'react';
 
 interface SpeechHookResult {

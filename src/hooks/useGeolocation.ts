@@ -1,89 +1,83 @@
-import { useState, useEffect, useCallback } from 'react'
-import { Location } from '../types'
+// src/hooks/useGeolocation.ts
 
-interface UseGeolocationReturn {
-  location: Location | null
-  error: string
-  isLoading: boolean
-  requestPermission: () => void
+import { useState, useEffect } from 'react';
+
+interface GeolocationState {
+  location: { lat: number; lng: number } | null;
+  error: string | null;
+  loading: boolean;
 }
 
-export const useGeolocation = (): UseGeolocationReturn => {
-  const [location, setLocation] = useState<Location | null>(null)
-  const [error, setError] = useState<string>('')
-  const [isLoading, setIsLoading] = useState<boolean>(true)
-  const [watchId, setWatchId] = useState<number | null>(null)
-
-  const handleSuccess = useCallback((position: GeolocationPosition) => {
-    setLocation({
-      lat: position.coords.latitude,
-      lng: position.coords.longitude
-    })
-    setError('')
-    setIsLoading(false)
-  }, [])
-
-  const handleError = useCallback((error: GeolocationPositionError) => {
-    let errorMessage = '위치를 가져올 수 없습니다'
-    
-    switch (error.code) {
-      case error.PERMISSION_DENIED:
-        errorMessage = '위치 권한을 허용해주세요'
-        break
-      case error.POSITION_UNAVAILABLE:
-        errorMessage = '위치 정보를 사용할 수 없습니다'
-        break
-      case error.TIMEOUT:
-        errorMessage = '위치 요청 시간이 초과되었습니다'
-        break
-    }
-    
-    setError(errorMessage)
-    setIsLoading(false)
-  }, [])
-
-  const startWatching = useCallback(() => {
-    if (!navigator.geolocation) {
-      setError('이 브라우저는 위치 서비스를 지원하지 않습니다')
-      setIsLoading(false)
-      return
-    }
-
-    const options: PositionOptions = {
-      enableHighAccuracy: true,
-      timeout: 5000,
-      maximumAge: 0
-    }
-
-    const id = navigator.geolocation.watchPosition(
-      handleSuccess,
-      handleError,
-      options
-    )
-
-    setWatchId(id)
-  }, [handleSuccess, handleError])
-
-  const requestPermission = useCallback(() => {
-    setIsLoading(true)
-    setError('')
-    startWatching()
-  }, [startWatching])
+export const useGeolocation = (options?: PositionOptions) => {
+  const [state, setState] = useState<GeolocationState>({
+    location: null,
+    error: null,
+    loading: true
+  });
 
   useEffect(() => {
-    startWatching()
+    let cancelled = false;
+
+    if (!navigator.geolocation) {
+      setState({
+        location: null,
+        error: 'Geolocation is not supported by your browser',
+        loading: false
+      });
+      return;
+    }
+
+    const handleSuccess = (position: GeolocationPosition) => {
+      if (!cancelled) {
+        setState({
+          location: {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          },
+          error: null,
+          loading: false
+        });
+      }
+    };
+
+    const handleError = (error: GeolocationPositionError) => {
+      if (!cancelled) {
+        let errorMessage: string;
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            errorMessage = 'User denied the request for Geolocation.';
+            break;
+          case error.POSITION_UNAVAILABLE:
+            errorMessage = 'Location information is unavailable.';
+            break;
+          case error.TIMEOUT:
+            errorMessage = 'The request to get user location timed out.';
+            break;
+          default:
+            errorMessage = 'An unknown error occurred.';
+        }
+        setState({
+          location: null,
+          error: errorMessage,
+          loading: false
+        });
+      }
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      handleSuccess,
+      handleError,
+      options || {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0
+      }
+    );
 
     return () => {
-      if (watchId !== null) {
-        navigator.geolocation.clearWatch(watchId)
-      }
-    }
-  }, [])
+      cancelled = true;
+    };
+  }, []);
 
-  return {
-    location,
-    error,
-    isLoading,
-    requestPermission
-  }
-}
+  return state;
+};

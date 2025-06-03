@@ -1,3 +1,5 @@
+// src/components/CustomMap.tsx
+
 import React, { useRef, useState } from 'react'
 import { Landmark, Location } from '../types'
 import { useDrag } from '../hooks/useDrag'
@@ -7,7 +9,6 @@ import ZoomControls from './ZoomControls'
 interface CustomMapProps {
   landmarks: Landmark[]
   userLocation: Location | null
-  distances: { [key: string]: number }
   selectedLandmark: Landmark | null
   onLandmarkSelect: (landmark: Landmark) => void
   onClose: () => void
@@ -16,11 +17,10 @@ interface CustomMapProps {
 const CustomMap: React.FC<CustomMapProps> = ({
   landmarks,
   userLocation,
-  distances,
   selectedLandmark,
   onLandmarkSelect,
   onClose
-}) => {
+}: CustomMapProps) => {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1)
   const { position, isDragging, resetPosition } = useDrag({
@@ -42,14 +42,14 @@ const CustomMap: React.FC<CustomMapProps> = ({
   }
 
   // Calculate marker positions in a circle
-  const getMarkerPosition = (index: number, total: number) => {
-    const angle = (index / total) * 2 * Math.PI - Math.PI / 2
-    const radius = 150
-    return {
-      x: Math.cos(angle) * radius,
-      y: Math.sin(angle) * radius
-    }
-  }
+  // const getMarkerPosition = (index: number, total: number) => {
+  //   const angle = (index / total) * 2 * Math.PI - Math.PI / 2
+  //   const radius = 150
+  //   return {
+  //     x: Math.cos(angle) * radius,
+  //     y: Math.sin(angle) * radius
+  //   }
+  // }
 
   return (
     <div 
@@ -118,16 +118,14 @@ const CustomMap: React.FC<CustomMapProps> = ({
         </div>
 
         {/* Landmark Markers */}
-        {landmarks.map((landmark, index) => (
-          <MapMarker
-            key={landmark.id}
-            landmark={landmark}
-            isSelected={selectedLandmark?.id === landmark.id}
-            distance={distances[landmark.id]}
-            position={getMarkerPosition(index, landmarks.length)}
-            onClick={() => onLandmarkSelect(landmark)}
-          />
-        ))}
+        {landmarks.map((landmark) => (  // index 제거
+        <MapMarker
+          key={landmark.id}
+          landmark={landmark}
+          isSelected={selectedLandmark?.id === landmark.id}
+          onClick={() => onLandmarkSelect(landmark)}
+        />
+      ))}
 
         {/* User Location */}
         {userLocation && (

@@ -1,31 +1,15 @@
-import React from 'react'
-import { Place } from '../types'
-import { useLocation } from '../contexts/LocationContext'
+// src/components/PlaceDetails.tsx
+
+import { Landmark } from '../types'
 
 interface PlaceDetailsProps {
-  place: Place
+  place: Landmark
   onClose: () => void
   onStartGuide: () => void
 }
 
-const PlaceDetails: React.FC<PlaceDetailsProps> = ({ place, onClose, onStartGuide }) => {
-  const { userLocation, getDistance } = useLocation()
-  
-  const distance = userLocation 
-    ? Math.round(getDistance(userLocation.lat, userLocation.lng, place.lat, place.lng))
-    : null
-
-  const getEmoji = (category: string): string => {
-    const emojis: { [key: string]: string } = {
-      '궁궐': '🏯',
-      '랜드마크': '🗼',
-      '종교건축': '⛪',
-      '박물관': '🏛️',
-      '시장': '🏪'
-    }
-    return emojis[category] || '📍'
-  }
-
+// 기본 PlaceDetails 컴포넌트
+export default function PlaceDetails({ place, onClose, onStartGuide }: PlaceDetailsProps) {
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-end">
       <div 
@@ -44,11 +28,14 @@ const PlaceDetails: React.FC<PlaceDetailsProps> = ({ place, onClose, onStartGuid
               <h2 className="text-2xl font-bold text-gray-900 mb-1">{place.name}</h2>
               <p className="text-gray-600">{place.nameEn}</p>
             </div>
-            {distance !== null && (
-              <div className="bg-gray-100 px-3 py-1.5 rounded-full">
-                <span className="text-sm font-medium text-gray-700">{distance}m</span>
-              </div>
-            )}
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -56,10 +43,12 @@ const PlaceDetails: React.FC<PlaceDetailsProps> = ({ place, onClose, onStartGuid
         <div className="px-6 py-4 overflow-y-auto max-h-[50vh]">
           {/* Category Badge */}
           <div className="flex items-center gap-2 mb-4">
-            <span className="text-2xl">{getEmoji(place.category)}</span>
-            <span className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-sm font-medium">
-              {place.category}
-            </span>
+            <span className="text-2xl">{place.emoji}</span>
+            {place.category && (
+              <span className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-sm font-medium">
+                {place.category}
+              </span>
+            )}
           </div>
 
           {/* Description */}
@@ -70,61 +59,25 @@ const PlaceDetails: React.FC<PlaceDetailsProps> = ({ place, onClose, onStartGuid
             </p>
           </div>
 
-          {/* Quick Info */}
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="bg-gray-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span className="text-sm text-gray-600">위치</span>
-              </div>
-              <p className="text-sm font-medium text-gray-900">
-                {place.lat.toFixed(4)}, {place.lng.toFixed(4)}
+          {/* Location Info */}
+          <div className="bg-gray-50 rounded-xl p-4">
+            <h4 className="font-semibold text-gray-900 mb-2">위치 정보</h4>
+            <p className="text-sm text-gray-600">
+              GPS 좌표: {place.lat.toFixed(6)}, {place.lng.toFixed(6)}
+            </p>
+            {place.address && (
+              <p className="text-sm text-gray-600 mt-1">
+                주소: {place.address}
               </p>
-            </div>
-
-            <div className="bg-gray-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                </svg>
-                <span className="text-sm text-gray-600">가이드</span>
-              </div>
-              <p className="text-sm font-medium text-gray-900">
-                음성 가이드 제공
-              </p>
-            </div>
-          </div>
-
-          {/* Tips */}
-          <div className="bg-blue-50 rounded-xl p-4 mb-6">
-            <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              방문 팁
-            </h4>
-            <ul className="text-sm text-blue-800 space-y-1">
-              <li>• 가까이 가면 자동으로 알림을 받을 수 있어요</li>
-              <li>• 오디오 가이드로 자세한 설명을 들어보세요</li>
-              <li>• 오프라인에서도 이용 가능합니다</li>
-            </ul>
+            )}
           </div>
         </div>
 
         {/* Actions */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex gap-3">
-          <button
-            onClick={onClose}
-            className="flex-1 py-3 px-4 bg-white border border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition-colors"
-          >
-            닫기
-          </button>
+        <div className="px-6 py-4 bg-gray-50 border-t border-gray-100">
           <button
             onClick={onStartGuide}
-            className="flex-1 py-3 px-4 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors"
+            className="w-full py-3 px-4 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors"
           >
             오디오 가이드 듣기
           </button>
@@ -133,5 +86,3 @@ const PlaceDetails: React.FC<PlaceDetailsProps> = ({ place, onClose, onStartGuid
     </div>
   )
 }
-
-export default PlaceDetails

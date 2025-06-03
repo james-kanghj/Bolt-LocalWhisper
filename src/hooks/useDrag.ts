@@ -1,3 +1,5 @@
+// src/hooks/useDrag.ts
+
 import { useState, useEffect, useCallback, RefObject } from 'react'
 import { DragState, MapPosition } from '../types'
 

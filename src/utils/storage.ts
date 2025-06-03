@@ -1,69 +1,71 @@
-import { openDB } from 'idb';
+// src/utils/storage.ts
+
 import type { Landmark, UserSettings } from '../types';
 
-const DB_NAME = 'localwhisper-db';
-const DB_VERSION = 1;
+const STORAGE_KEYS = {
+  LANDMARKS: 'localwhisper_landmarks',
+  SETTINGS: 'localwhisper_settings',
+  LAST_SYNC: 'localwhisper_last_sync'
+} as const;
 
-// Initialize the database
-export const initDB = async () => {
-  return openDB(DB_NAME, DB_VERSION, {
-    upgrade(db) {
-      // Create a store for landmarks
-      if (!db.objectStoreNames.contains('landmarks')) {
-        db.createObjectStore('landmarks', { keyPath: 'id' });
-      }
-      
-      // Create a store for user settings
-      if (!db.objectStoreNames.contains('settings')) {
-        db.createObjectStore('settings');
-      }
+export const storage = {
+  // Landmarks
+  saveLandmarks: (landmarks: Landmark[]): void => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.LANDMARKS, JSON.stringify(landmarks));
+      localStorage.setItem(STORAGE_KEYS.LAST_SYNC, new Date().toISOString());
+    } catch (error) {
+      console.error('Failed to save landmarks:', error);
     }
-  });
-};
+  },
 
-// Landmarks Storage
-export const storeLandmarks = async (landmarks: Landmark[]) => {
-  const db = await initDB();
-  const tx = db.transaction('landmarks', 'readwrite');
-  
-  for (const landmark of landmarks) {
-    await tx.store.put(landmark);
+  getLandmarks: (): Landmark[] => {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.LANDMARKS);
+      return data ? JSON.parse(data) : [];
+    } catch (error) {
+      console.error('Failed to load landmarks:', error);
+      return [];
+    }
+  },
+
+  // Settings
+  saveSettings: (settings: UserSettings): void => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    } catch (error) {
+      console.error('Failed to save settings:', error);
+    }
+  },
+
+  getSettings: (): UserSettings | null => {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+      return data ? JSON.parse(data) : null;
+    } catch (error) {
+      console.error('Failed to load settings:', error);
+      return null;
+    }
+  },
+
+  // Last sync
+  getLastSync: (): string | null => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.LAST_SYNC);
+    } catch (error) {
+      console.error('Failed to get last sync:', error);
+      return null;
+    }
+  },
+
+  // Clear all data
+  clearAll: (): void => {
+    try {
+      Object.values(STORAGE_KEYS).forEach(key => {
+        localStorage.removeItem(key);
+      });
+    } catch (error) {
+      console.error('Failed to clear storage:', error);
+    }
   }
-  
-  return tx.done;
-};
-
-export const getLandmarks = async (): Promise<Landmark[]> => {
-  const db = await initDB();
-  return db.getAll('landmarks');
-};
-
-export const getLandmarkById = async (id: string): Promise<Landmark | undefined> => {
-  const db = await initDB();
-  return db.get('landmarks', id);
-};
-
-// User Settings Storage
-export const getDefaultSettings = (): UserSettings => ({
-  language: 'en',
-  audioEnabled: true,
-  notificationsEnabled: true,
-  offlineMode: false,
-  darkMode: false
-});
-
-export const saveUserSettings = async (settings: UserSettings) => {
-  const db = await initDB();
-  return db.put('settings', settings, 'user-settings');
-};
-
-export const getUserSettings = async (): Promise<UserSettings> => {
-  const db = await initDB();
-  const settings = await db.get('settings', 'user-settings');
-  return settings || getDefaultSettings();
-};
-
-// Check if app is online
-export const isOnline = (): boolean => {
-  return navigator.onLine;
 };

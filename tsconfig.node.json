@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "composite": true,  // 추가
+    "composite": true,
     "target": "ES2022",
     "lib": ["ES2023"],
     "module": "ESNext",
@@ -11,7 +11,7 @@
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "moduleDetection": "force",
-    "noEmit": false,  // true에서 false로 변경
+    "emitDeclarationOnly": true,  // noEmit: false 대신 이것을 사용
 
     /* Linting */
     "strict": true,
