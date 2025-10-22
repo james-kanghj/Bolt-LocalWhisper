@@ -1,9 +1,18 @@
-// src/components/CustomMap.tsx - 수정된 버전
+// src/components/CustomMap.tsx
 
 import React, { useRef, useState } from 'react'
 import { Landmark, Location } from '../types'
 import { useDrag } from '../hooks/useDrag'
 import ZoomControls from './ZoomControls'
+import logger from '../utils/logger'
+import {
+  EARTH_RADIUS_KM,
+  DEFAULT_ZOOM_LEVEL,
+  MIN_ZOOM_LEVEL,
+  MAX_ZOOM_LEVEL,
+  TILE_SIZE,
+  SEOUL_CENTER
+} from '../constants/map'
 
 interface CustomMapProps {
   landmarks: Landmark[]
@@ -13,17 +22,22 @@ interface CustomMapProps {
   onClose: () => void
 }
 
-// 거리 계산 함수 (Haversine formula)
+/**
+ * Haversine 공식을 사용한 두 좌표 간 거리 계산
+ * @see https://en.wikipedia.org/wiki/Haversine_formula
+ * @param loc1 첫 번째 위치
+ * @param loc2 두 번째 위치
+ * @returns 거리 (km)
+ */
 const calculateDistance = (loc1: Location, loc2: Location): number => {
-  const R = 6371 // 지구 반지름 (km)
   const dLat = (loc2.lat - loc1.lat) * Math.PI / 180
   const dLon = (loc2.lng - loc1.lng) * Math.PI / 180
-  const a = 
-    Math.sin(dLat/2) * Math.sin(dLat/2) +
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(loc1.lat * Math.PI / 180) * Math.cos(loc2.lat * Math.PI / 180) *
-    Math.sin(dLon/2) * Math.sin(dLon/2)
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))
-  return R * c
+    Math.sin(dLon / 2) * Math.sin(dLon / 2)
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return EARTH_RADIUS_KM * c
 }
 
 const CustomMap: React.FC<CustomMapProps> = ({
@@ -34,19 +48,25 @@ const CustomMap: React.FC<CustomMapProps> = ({
   onClose
 }: CustomMapProps) => {
   const mapContainerRef = useRef<HTMLDivElement>(null)
-  const [zoom, setZoom] = useState(14)
+  const [zoom, setZoom] = useState(DEFAULT_ZOOM_LEVEL)
+  const [failedTiles, setFailedTiles] = useState<Set<string>>(new Set())
+
   const { position, isDragging, resetPosition } = useDrag({
     containerRef: mapContainerRef,
     initialPosition: { x: 0, y: 0 }
   })
 
-  // 지도 중심점 (서울)
-  const mapCenter = userLocation || { lat: 37.5665, lng: 126.9780 }
-  
-  // 위도/경도를 픽셀 좌표로 변환
+  // 지도 중심점 (사용자 위치 또는 서울)
+  const mapCenter = userLocation || SEOUL_CENTER
+
+  /**
+   * 위도/경도를 픽셀 좌표로 변환
+   * Web Mercator 투영법 사용
+   * @see https://en.wikipedia.org/wiki/Web_Mercator_projection
+   */
   const latLngToPixel = (lat: number, lng: number) => {
     const scale = Math.pow(2, zoom)
-    const worldWidth = 256 * scale
+    const worldWidth = TILE_SIZE * scale
     
     // 메르카토르 투영
     const x = ((lng + 180) / 360) * worldWidth
@@ -70,15 +90,15 @@ const CustomMap: React.FC<CustomMapProps> = ({
   }
 
   const handleZoomIn = () => {
-    setZoom(Math.min(zoom + 1, 18))
+    setZoom(Math.min(zoom + 1, MAX_ZOOM_LEVEL))
   }
 
   const handleZoomOut = () => {
-    setZoom(Math.max(zoom - 1, 10))
+    setZoom(Math.max(zoom - 1, MIN_ZOOM_LEVEL))
   }
 
   const handleReset = () => {
-    setZoom(14)
+    setZoom(DEFAULT_ZOOM_LEVEL)
     resetPosition()
   }
 
@@ -92,21 +112,20 @@ const CustomMap: React.FC<CustomMapProps> = ({
   // 현재 보이는 영역의 타일 계산
   const getTiles = () => {
     const tiles = []
-    const tileSize = 256
     const scale = Math.pow(2, zoom)
     
     const containerWidth = mapContainerRef.current?.clientWidth || 800
     const containerHeight = mapContainerRef.current?.clientHeight || 600
-    
+
     // 드래그로 인한 픽셀 오프셋을 타일 좌표로 변환
-    const dragOffsetX = -position.x / tileSize
-    const dragOffsetY = -position.y / tileSize
-    
+    const dragOffsetX = -position.x / TILE_SIZE
+    const dragOffsetY = -position.y / TILE_SIZE
+
     const centerTileX = Math.floor(((mapCenter.lng + 180) / 360) * scale) + dragOffsetX
     const centerTileY = Math.floor(((1 - Math.log(Math.tan((mapCenter.lat * Math.PI) / 180) + 1 / Math.cos((mapCenter.lat * Math.PI) / 180)) / Math.PI) / 2) * scale) + dragOffsetY
-    
-    const tilesX = Math.ceil(containerWidth / tileSize) + 4
-    const tilesY = Math.ceil(containerHeight / tileSize) + 4
+
+    const tilesX = Math.ceil(containerWidth / TILE_SIZE) + 4
+    const tilesY = Math.ceil(containerHeight / TILE_SIZE) + 4
     
     for (let x = -Math.ceil(tilesX / 2); x <= Math.ceil(tilesX / 2); x++) {
       for (let y = -Math.ceil(tilesY / 2); y <= Math.ceil(tilesY / 2); y++) {
@@ -122,10 +141,10 @@ const CustomMap: React.FC<CustomMapProps> = ({
           key: `${zoom}-${tileX}-${tileY}`,
           style: {
             position: 'absolute' as const,
-            left: `${(tileX - centerTileX) * tileSize + containerWidth / 2 - tileSize / 2 + (position.x % tileSize)}px`,
-            top: `${(tileY - centerTileY) * tileSize + containerHeight / 2 - tileSize / 2 + (position.y % tileSize)}px`,
-            width: `${tileSize}px`,
-            height: `${tileSize}px`
+            left: `${(tileX - centerTileX) * TILE_SIZE + containerWidth / 2 - TILE_SIZE / 2 + (position.x % TILE_SIZE)}px`,
+            top: `${(tileY - centerTileY) * TILE_SIZE + containerHeight / 2 - TILE_SIZE / 2 + (position.y % TILE_SIZE)}px`,
+            width: `${TILE_SIZE}px`,
+            height: `${TILE_SIZE}px`
           }
         })
       }
@@ -134,8 +153,8 @@ const CustomMap: React.FC<CustomMapProps> = ({
     return tiles
   }
 
-  // 디버깅을 위한 콘솔 로그
-  console.log('Map render:', {
+  // 디버깅을 위한 로그 (개발 환경에서만)
+  logger.log('Map render:', {
     landmarks: landmarks.length,
     userLocation,
     selectedLandmark: selectedLandmark?.id,
@@ -179,7 +198,17 @@ const CustomMap: React.FC<CustomMapProps> = ({
             draggable={false}
             loading="lazy"
             onError={(e) => {
+              const tileKey = tile.key
+              setFailedTiles(prev => new Set(prev).add(tileKey))
+              logger.warn(`타일 로딩 실패: ${tileKey}`)
               e.currentTarget.style.opacity = '0'
+
+              // 2초 후 재시도
+              setTimeout(() => {
+                if (!failedTiles.has(tileKey)) {
+                  e.currentTarget.src = getTileUrl(tile.x, tile.y, zoom)
+                }
+              }, 2000)
             }}
           />
         ))}
@@ -199,23 +228,32 @@ const CustomMap: React.FC<CustomMapProps> = ({
         {/* 랜드마크 마커 */}
         {landmarks.map((landmark) => {
           if (!landmark.coordinates) {
-            console.log(`Landmark ${landmark.id} has no coordinates`)
+            logger.warn(`Landmark ${landmark.id} has no coordinates`)
             return null
           }
-          
+
           const pixelPos = latLngToPixel(landmark.coordinates.lat, landmark.coordinates.lng)
           const landmarkLocation: Location = { lat: landmark.coordinates.lat, lng: landmark.coordinates.lng }
           const distance = userLocation ? calculateDistance(userLocation, landmarkLocation) : null
-          
-          console.log(`Landmark ${landmark.id} at pixel:`, pixelPos)
+
+          logger.debug(`Landmark ${landmark.id} at pixel:`, pixelPos)
           
           return (
             <div
               key={landmark.id}
               onClick={(e) => {
                 e.stopPropagation()
-                console.log('Landmark clicked:', landmark.id)
+                logger.log('Landmark clicked:', landmark.id)
                 onLandmarkSelect(landmark)
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={`${landmark.name} 선택`}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  onLandmarkSelect(landmark)
+                }
               }}
               style={{
                 position: 'absolute',

@@ -1,6 +1,8 @@
 // src/context/LocationContext.tsx
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import React, { createContext, useContext, useState } from 'react'
 import { UserLocation } from '../types'
+import { GEOLOCATION_OPTIONS } from '../constants/map'
+import logger from '../utils/logger'
 
 interface LocationContextType {
   location: UserLocation | null
@@ -17,46 +19,62 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [error, setError] = useState<string | null>(null)
   const [watchId, setWatchId] = useState<number | null>(null)
   const [isWatching, setIsWatching] = useState(false)
-  
-  useEffect(() => {
-    // 테스트용 자동 시작
-    const testLoc = localStorage.getItem('test-location')
-    if (testLoc) {
-      const loc = JSON.parse(testLoc)
-      setLocation(loc)
-      setIsWatching(true)
-      console.log('테스트 위치 로드:', loc)
-    }
-  }, [])
-  
+
   const startWatchingLocation = () => {
-    console.log('=== startWatchingLocation 시작 ===')
-    
-    // 즉시 테스트 위치 설정
-    setLocation({
-      lat: 37.491191391237585,  // 콘솔에서 확인한 실제 위치
-      lng: 127.03258990082054
-    })
+    logger.log('=== 위치 추적 시작 ===')
+
+    if (!navigator.geolocation) {
+      const errorMsg = '이 브라우저는 위치 서비스를 지원하지 않습니다.'
+      setError(errorMsg)
+      logger.error(errorMsg)
+      return
+    }
+
     setIsWatching(true)
     setError(null)
-    console.log('테스트 위치 설정 완료')
-    
-    // 실제 위치 추적도 시작
-    if (navigator.geolocation) {
-      const id = navigator.geolocation.watchPosition(
-        (position) => {
-          console.log('위치 업데이트:', position.coords)
-          setLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          })
-        },
-        (err) => {
-          console.error('위치 에러:', err)
+
+    // 위치 추적 시작
+    const id = navigator.geolocation.watchPosition(
+      (position) => {
+        logger.log('위치 업데이트:', {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy
+        })
+
+        setLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          heading: position.coords.heading ?? undefined,
+          speed: position.coords.speed ?? undefined,
+          timestamp: position.timestamp
+        })
+        setError(null)
+      },
+      (err) => {
+        logger.error('위치 추적 에러:', err)
+
+        let errorMsg = '위치를 가져올 수 없습니다.'
+        switch (err.code) {
+          case err.PERMISSION_DENIED:
+            errorMsg = '위치 권한이 거부되었습니다. 브라우저 설정에서 위치 권한을 허용해주세요.'
+            break
+          case err.POSITION_UNAVAILABLE:
+            errorMsg = '위치 정보를 사용할 수 없습니다.'
+            break
+          case err.TIMEOUT:
+            errorMsg = '위치 요청 시간이 초과되었습니다.'
+            break
         }
-      )
-      setWatchId(id)
-    }
+
+        setError(errorMsg)
+        setIsWatching(false)
+      },
+      GEOLOCATION_OPTIONS
+    )
+
+    setWatchId(id)
   }
 
   const stopWatchingLocation = () => {

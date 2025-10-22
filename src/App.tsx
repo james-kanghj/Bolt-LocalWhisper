@@ -8,30 +8,21 @@ import CustomMap from './components/CustomMap'
 import ProximityAlert from './components/ProximityAlert'
 import Layout from './components/Layout'
 import List from './components/List'
+import logger from './utils/logger'
 
 function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('map')
   const [selectedLandmark, setSelectedLandmark] = useState<Landmark | null>(null)
-  
+
   const locationContext = useLocation()
   const { nearbyPlace, distances, checkProximity } = useProximity()
-  
-  // Context가 제대로 로드되었는지 확인
-  console.log('Location Context:', locationContext)
-  
+
   const userLocation = locationContext?.location
   const locationError = locationContext?.error
   const startWatchingLocation = locationContext?.startWatchingLocation
   const isWatching = locationContext?.isWatching
 
-  // 컴포넌트 마운트 시 자동으로 위치 요청
-  useEffect(() => {
-    console.log('App mounted, starting location watch')
-    if (startWatchingLocation && !isWatching && !userLocation) {
-      startWatchingLocation()
-    }
-  }, [])
-
+  // 근접 감지 로직만 유지 (자동 위치 요청 제거)
   useEffect(() => {
     if (userLocation) {
       // 100m 이내의 랜드마크 체크
@@ -47,11 +38,11 @@ function App() {
           {!userLocation && !isWatching && (
             <button
               onClick={() => {
-                console.log('버튼 클릭됨!')
+                logger.log('위치 권한 버튼 클릭')
                 if (startWatchingLocation) {
                   startWatchingLocation()
                 } else {
-                  console.error('startWatchingLocation이 없습니다')
+                  logger.error('startWatchingLocation 함수가 없습니다')
                 }
               }}
               style={{
@@ -65,8 +56,10 @@ function App() {
                 borderRadius: '8px',
                 cursor: 'pointer',
                 fontSize: '14px',
-                fontWeight: 500
+                fontWeight: 500,
+                boxShadow: '0 2px 8px rgba(59, 130, 246, 0.3)'
               }}
+              aria-label="위치 권한 허용"
             >
               📍 위치 권한 허용
             </button>
@@ -113,24 +106,26 @@ function App() {
           </div>
         )}
 
-        {/* Debug Info */}
-        <div style={{
-          position: 'fixed',
-          bottom: '100px',
-          left: '10px',
-          padding: '10px',
-          backgroundColor: 'rgba(0, 0, 0, 0.8)',
-          color: '#fff',
-          fontSize: '12px',
-          borderRadius: '4px',
-          fontFamily: 'monospace',
-          zIndex: 10000
-        }}>
-          <div>Location: {userLocation ? `${userLocation.lat.toFixed(6)}, ${userLocation.lng.toFixed(6)}` : 'null'}</div>
-          <div>isWatching: {isWatching ? 'true' : 'false'}</div>
-          <div>Error: {locationError || 'none'}</div>
-          <div>Context OK: {locationContext ? 'yes' : 'no'}</div>
-        </div>
+        {/* Debug Info - 개발 환경에서만 표시 */}
+        {import.meta.env.DEV && (
+          <div style={{
+            position: 'fixed',
+            bottom: '100px',
+            left: '10px',
+            padding: '10px',
+            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+            color: '#fff',
+            fontSize: '12px',
+            borderRadius: '4px',
+            fontFamily: 'monospace',
+            zIndex: 10000
+          }}>
+            <div>Location: {userLocation ? `${userLocation.lat.toFixed(6)}, ${userLocation.lng.toFixed(6)}` : 'null'}</div>
+            <div>isWatching: {isWatching ? 'true' : 'false'}</div>
+            <div>Error: {locationError || 'none'}</div>
+            <div>Context OK: {locationContext ? 'yes' : 'no'}</div>
+          </div>
+        )}
 
         {/* Proximity Alert */}
         {nearbyPlace && <ProximityAlert place={nearbyPlace} />}
